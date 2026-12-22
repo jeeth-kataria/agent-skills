@@ -78,6 +78,7 @@ write("split-empty-outcomes.md", source.replace('"disposition":"REFRAME"', '"dis
 write("split-one-outcome.md", source.replace('"disposition":"REFRAME"', '"disposition":"SPLIT"', 1).replace('"split_outcomes":[]', '"split_outcomes":["Only one outcome"]', 1))
 write("non-split-outcomes.md", source.replace('"split_outcomes":[]', '"split_outcomes":["Unexpected split outcome"]', 1))
 write("multiple-handoff.md", source + "\n```json\n{}\n```\n")
+write("list-state.md", source.replace('"state":"evidence-backed"', '"state":["evidence-backed"]'))
 PY
   printf '\377\376 not utf-8\n' >"$temporary/not-utf-8.md"
   invalid_output="$(python3 "$validator" "$temporary/not-utf-8.md" 2>"$temporary/not-utf-8.err")"
@@ -96,6 +97,15 @@ PY
   for report in "$temporary"/*.md; do
     expect_failure "$(basename "$report")" python3 "$validator" "$report"
   done
+  # A list in a one-word field gets the line a wrong word gets, not a traceback (exit 1 alone is not
+  # enough: the traceback exits 1 too).
+  list_output="$(python3 "$validator" "$temporary/list-state.md" 2>"$temporary/list-state.err")"
+  list_status=$?
+  if (( list_status != 1 )) \
+    || ! grep -Fxq "ERROR: constraint 0 state is invalid" <<<"$list_output" \
+    || grep -Fq "Traceback" "$temporary/list-state.err"; then
+    fail "a list in constraint state should be reported as invalid, exit 1, with no traceback"
+  fi
   expect_success "scenario reports" bash "$selftest_dir/run-scenarios.sh"
 
   extracted="$temporary/extracted.json"
