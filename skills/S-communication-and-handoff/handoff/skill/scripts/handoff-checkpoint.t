@@ -195,6 +195,9 @@ status="$(run --verify "$root/missing.md")"
 printf 'no markers here\n' >"$root/plain.md"
 status="$(run --verify "$root/plain.md")"
 [[ "$status" == 2 && "$(wc -l <"$root/err")" -eq 1 ]] || fail 'a file without the record markers exits 2 with one line'
+status="$(cd -- "$repo" && run --repo '' "$root/empty-repo.md")"
+[[ "$status" == 2 && ! -s "$root/out" && "$(wc -l <"$root/err")" -eq 1 && "$(head -n1 "$root/err")" == usage:* ]] || fail 'an empty --repo prints the usage line on stderr and exits 2'
+[[ ! -e "$root/empty-repo.md" && ! -e "$root/empty-repo.md.lock" ]] || fail 'an empty --repo writes no record and no lock file'
 ok 'unusable input exits 2 with one line'
 non_git
 locked_write
