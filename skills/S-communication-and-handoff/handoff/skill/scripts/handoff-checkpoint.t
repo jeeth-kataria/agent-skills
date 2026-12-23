@@ -195,9 +195,11 @@ status="$(run --verify "$root/missing.md")"
 printf 'no markers here\n' >"$root/plain.md"
 status="$(run --verify "$root/plain.md")"
 [[ "$status" == 2 && "$(wc -l <"$root/err")" -eq 1 ]] || fail 'a file without the record markers exits 2 with one line'
-status="$(cd -- "$repo" && run --repo '' "$root/empty-repo.md")"
-[[ "$status" == 2 && ! -s "$root/out" && "$(wc -l <"$root/err")" -eq 1 && "$(head -n1 "$root/err")" == usage:* ]] || fail 'an empty --repo prints the usage line on stderr and exits 2'
-[[ ! -e "$root/empty-repo.md" && ! -e "$root/empty-repo.md.lock" ]] || fail 'an empty --repo writes no record and no lock file'
+empty_repo_record="$root/empty-repo.md"
+status="$(cd -- "$repo" && run --repo '' "$empty_repo_record")"
+[[ "$status" == 2 && ! -s "$root/out" ]] || fail "empty --repo exits 2 with no stdout (got $status)"
+awk 'END { exit !(NR == 1 && /^usage:/) }' "$root/err" || fail 'empty --repo prints one usage line on stderr'
+[[ ! -e "$empty_repo_record" && ! -e "$empty_repo_record.lock" ]] || fail 'empty --repo creates neither record nor lock'
 ok 'unusable input exits 2 with one line'
 non_git
 locked_write
