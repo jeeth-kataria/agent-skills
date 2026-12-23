@@ -94,6 +94,15 @@ check "healthy tick reads no other agent" "1" "$(wc -l <"$QUOTA_LOG" | tr -d ' '
 for sender in claude-code codex agy grok opencode hermes; do
   check "accepts $sender sender" "HOLD from=$sender" "$(FROM_OVERRIDE="$sender" run)"
 done
+# A threshold with a leading zero is a decimal number, not octal: 08 is 8 and 010 is 10.
+sed_i 's/used_pct":95/used_pct":50/g' "$QUOTA_FIXTURES/sender.json"
+for pair in '08 8' '010 10'; do
+  read -r given expected <<<"$pair"
+  out=$("$WATCH" --from hermes --seat sender@host --state "$TMP/watch.state" --cwd "$REPO" --quota-cmd "$FAKE" \
+    --threshold-pct "$given" 2>"$TMP/threshold.err")
+  check "threshold $given is read as $expected" "HOLD from=hermes remaining=50% threshold=$expected%" "$out"
+done
+sed_i 's/used_pct":50/used_pct":95/g' "$QUOTA_FIXTURES/sender.json"
 if "$WATCH" --from codex --to claude-code-code --seat sender@host --state "$TMP/x" --cwd "$REPO" --quota-cmd "$FAKE" >/dev/null 2>&1; then rc=0; else rc=$?; fi
 check "removed --to is rejected" "2" "$rc"
 printf 'rotated %s from=hermes to=claude-code remaining=1%% commits=1\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$TMP/watch.state"
